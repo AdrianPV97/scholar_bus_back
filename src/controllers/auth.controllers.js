@@ -4,21 +4,21 @@ import { generarToken } from "../utils/jwt.js";
 
 export const registrarUsuario = async (req, res) => {
   try {
-    const { nombre, correo, contrasena, rol, telefono, codigoInvitacion } = req.body;
+    const { email, nombre, apellidoP, apellidoM, password, rol } = req.body;
 
-    if (!nombre || !correo || !contrasena || !rol || !telefono || !codigoInvitacion)
+    if (!email || !nombre || !apellidoP || !apellidoM || !password || !rol)
       return res.status(400).json({ message: "Faltan datos obligatorios" });
 
-    const [existe] = await pool.query("SELECT id FROM usuarios WHERE email = ?", [correo]);
+    const [existe] = await pool.query("SELECT usuario_id FROM usuarios WHERE email = ?", [email]);
     if (existe.length > 0)
       return res.status(400).json({ message: "El correo ya está registrado" });
 
-    const hash = await bcrypt.hash(contrasena, 10);
-    const newRol = "artista"
-    console.log("Datos a insertar: ", nombre, correo, hash, newRol, telefono, codigoInvitacion)
+    const hash = await bcrypt.hash(password, 10);
+    // const newRol = "artista"
+    
     await pool.query(
-      "CALL sp_crear_usuario(?, ?, ?, ?, ?, ?)",
-      [nombre, correo, hash, newRol, telefono, codigoInvitacion]
+      "CALL registrar_usuario(?, ?, ?, ?, ?, ?)",
+      [email, nombre, apellidoP, apellidoM, hash, rol]
     );
 
     res.status(201).json({ message: "Usuario registrado correctamente ✅" });
@@ -30,23 +30,27 @@ export const registrarUsuario = async (req, res) => {
 
 export const loginUsuario = async (req, res) => {
   try {
-    const { correo, contrasena } = req.body;
+    const { email, password } = req.body;
 
-    const [rows] = await pool.query("SELECT * FROM usuarios WHERE email = ?", [correo]);
+    const [rows] = await pool.query("SELECT * FROM usuarios WHERE email = ?", [email]);
     if (rows.length === 0)
       return res.status(400).json({ message: "Usuario no encontrado" });
 
     const usuario = rows[0];
-    const passwordValido = await bcrypt.compare(contrasena, usuario.password_hash);
+    
+    const passwordValido = await bcrypt.compare(password, usuario.password);
 
+    
     if (!passwordValido)
       return res.status(400).json({ message: "Contraseña incorrecta" });
 
     const token = generarToken({
-      id: usuario.id,
+      id: usuario.usuario_id,
       rol: usuario.rol,
       nombre: usuario.nombre
     });
+
+    
     
     res.cookie("token", token, {
       httpOnly: true,
@@ -65,7 +69,7 @@ export const loginUsuario = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error(error);
+    console.error(error.message);
     res.status(500).json({ message: "Error en el inicio de sesión" });
   }
 };

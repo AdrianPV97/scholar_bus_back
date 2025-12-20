@@ -8,7 +8,7 @@ import { protegerRuta } from "../middlewares/auth.middleware.js"
 const router = express.Router();
 
 router.get("/", (req, res) => {
-  res.json({ message: "Servidor funcionando correctamente ✅" });
+  res.json({ message: "Servidor funcionando correctamente"});
 });
 
 router.use("/admin", adminRoutes);
